@@ -1,0 +1,115 @@
+﻿<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ app_name }} | {{ title }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+<div class="container mt-5">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h1 class="mb-0">{{ app_name }} - {{ orders_title }}</h1>
+        <div class="d-flex gap-2 align-items-center">
+            <a class="btn btn-outline-secondary" href="/?lang={{ lang }}&currency={{ currency }}">{{ menu_link }}</a>
+            <a class="btn btn-outline-primary" href="/dashboard/?lang={{ lang }}&currency={{ currency }}">{{ dashboard_link }}</a>
+            <a class="btn btn-outline-dark" href="/chatbot/?lang={{ lang }}&currency={{ currency }}">{{ chatbot_link }}</a>
+            <a class="btn btn-primary" href="/orders/new/?lang={{ lang }}&currency={{ currency }}">{{ new_order }}</a>
+            <form method="post" action="/logout/" class="m-0">
+                {% csrf_token %}
+                <button class="btn btn-outline-danger" type="submit">{{ logout_button }}</button>
+            </form>
+        </div>
+    </div>
+
+    <form method="get" class="card card-body mb-3">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label">{{ language_label }}</label>
+                <select name="lang" class="form-select">
+                    {% for code, name in language_options.items %}
+                        <option value="{{ code }}" {% if code == lang %}selected{% endif %}>{{ name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">{{ currency_label }}</label>
+                <select name="currency" class="form-select">
+                    {% for code, cfg in currency_options.items %}
+                        <option value="{{ code }}" {% if code == currency %}selected{% endif %}>{{ code }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-outline-secondary w-100">{{ apply_button }}</button>
+            </div>
+        </div>
+    </form>
+
+    <form method="get" class="card card-body mb-4">
+        <input type="hidden" name="lang" value="{{ lang }}">
+        <input type="hidden" name="currency" value="{{ currency }}">
+        <div class="row g-2">
+            <div class="col-md-3">
+                <label class="form-label">{{ status_label_text }}</label>
+                <select name="status" class="form-select">
+                    <option value="">{{ all_statuses }}</option>
+                    {% for value, label in status_choices %}
+                        <option value="{{ value }}" {% if filters.status == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">{{ from_label }}</label>
+                <input type="date" name="date_from" class="form-control" value="{{ filters.date_from }}">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">{{ to_label }}</label>
+                <input type="date" name="date_to" class="form-control" value="{{ filters.date_to }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">{{ search_label }}</label>
+                <input type="text" name="q" class="form-control" placeholder="{{ search_placeholder }}" value="{{ filters.q }}">
+            </div>
+            <div class="col-md-2 d-flex align-items-end gap-2">
+                <button type="submit" class="btn btn-primary w-100">{{ filter_button }}</button>
+                <a href="/calendar/?lang={{ lang }}&currency={{ currency }}" class="btn btn-outline-secondary w-100">{{ reset_button }}</a>
+            </div>
+        </div>
+    </form>
+
+    <table class="table table-striped table-bordered bg-white">
+        <thead class="table-dark">
+            <tr>
+                <th>{{ date_header }}</th>
+                <th>{{ client_header }}</th>
+                <th>{{ phone_header }}</th>
+                <th>{{ cake_header }}</th>
+                <th>{{ price_header }}</th>
+                <th>{{ status_label_text }}</th>
+                <th class="text-center">{{ actions_header }}</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for row in orders %}
+            <tr>
+                <td>{{ row.obj.date }}</td>
+                <td>{{ row.obj.client_name }}</td>
+                <td>{{ row.obj.phone }}</td>
+                <td>{{ row.obj.cake_type }}</td>
+                <td>{{ row.price_display }}</td>
+                <td>{{ row.status_label }}</td>
+                <td class="text-center">
+                    <a href="/orders/{{ row.obj.id }}/edit/?lang={{ lang }}&currency={{ currency }}" class="btn btn-sm btn-outline-primary">{{ edit_button }}</a>
+                </td>
+            </tr>
+        {% empty %}
+            <tr>
+                <td colspan="7" class="text-center text-muted">{{ empty_text }}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+</body>
+</html>
