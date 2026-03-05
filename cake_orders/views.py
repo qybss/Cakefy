@@ -54,11 +54,12 @@ def _chat_help(lang):
     )
 
 
-def _build_ai_system_prompt(lang, currency):
-    total_orders = Order.objects.count()
-    total_profit = Order.objects.aggregate(total=Sum("price"))["total"] or 0
+def _build_ai_system_prompt(lang, currency, user):
+    user_orders = Order.objects.filter(user=user)
+    total_orders = user_orders.count()
+    total_profit = user_orders.aggregate(total=Sum("price"))["total"] or 0
     today = timezone.localdate()
-    today_orders = Order.objects.filter(date=today).count()
+    today_orders = user_orders.filter(date=today).count()
 
     language_name = {"ru": "Russian", "en": "English", "pt": "Portuguese"}.get(lang, "English")
 
@@ -68,11 +69,12 @@ def _build_ai_system_prompt(lang, currency):
         "Keep answers short and practical. "
         "Use business context and order data when useful. "
         "Never invent order records. "
+        "The data belongs only to current authenticated user. "
         f"Current stats: total_orders={total_orders}, today_orders={today_orders}, total_revenue={format_money(total_profit, currency)}."
     )
 
 
-def _chat_reply(message, lang, currency, history):
+def _chat_reply(message, lang, currency, history, user):
     text = (message or "").strip()
     if not text:
         return _chat_help(lang)
@@ -80,7 +82,7 @@ def _chat_reply(message, lang, currency, history):
     if ai_enabled():
         ai_text = generate_ai_reply(
             message=text,
-            system_prompt=_build_ai_system_prompt(lang, currency),
+            system_prompt=_build_ai_system_prompt(lang, currency, user),
             history=history,
         )
         if ai_text:
@@ -88,15 +90,16 @@ def _chat_reply(message, lang, currency, history):
 
     normalized = text.lower()
     today = timezone.localdate()
+    user_orders = Order.objects.filter(user=user)
 
     if any(token in normalized for token in ["help", "помощ", "ajuda"]):
         return _chat_help(lang)
 
     if any(token in normalized for token in ["summary", "свод", "resumo", "report", "отчет", "relatorio"]):
-        total_orders = Order.objects.count()
-        total_profit = Order.objects.aggregate(total=Sum("price"))["total"] or 0
-        today_orders = Order.objects.filter(date=today).count()
-        delivered = Order.objects.filter(status="delivered").count()
+        total_orders = user_orders.count()
+        total_profit = user_orders.aggregate(total=Sum("price"))["total"] or 0
+        today_orders = user_orders.filter(date=today).count()
+        delivered = user_orders.filter(status="delivered").count()
 
         return tr(
             lang,
@@ -106,7 +109,7 @@ def _chat_reply(message, lang, currency, history):
         )
 
     if any(token in normalized for token in ["today", "сегодня", "hoje"]):
-        orders = Order.objects.filter(date=today).order_by("id")
+        orders = user_orders.filter(date=today).order_by("id")
         if not orders.exists():
             return tr(
                 lang,
@@ -124,7 +127,7 @@ def _chat_reply(message, lang, currency, history):
         )
 
     if any(token in normalized for token in ["status", "статус", "статусы", "estado", "estados"]):
-        counts = Order.objects.values("status").annotate(c=Count("id")).order_by("status")
+        counts = user_orders.values("status").annotate(c=Count("id")).order_by("status")
         if not counts:
             return tr(
                 lang,
@@ -143,7 +146,7 @@ def _chat_reply(message, lang, currency, history):
 
     if any(token in normalized for token in ["top", "луч", "popular", "mais"]):
         top = (
-            Order.objects.values("cake_type")
+            user_orders.values("cake_type")
             .annotate(c=Count("id"))
             .order_by("-c", "cake_type")[:3]
         )
@@ -163,7 +166,7 @@ def _chat_reply(message, lang, currency, history):
             "Top bolos: " + ", ".join(parts) + ".",
         )
 
-    upcoming = Order.objects.filter(date__gte=today).order_by("date", "id")[:3]
+    upcoming = user_orders.filter(date__gte=today).order_by("date", "id")[:3]
     if upcoming:
         hint = ", ".join([f"{o.date}: {o.client_name}" for o in upcoming])
         return tr(
@@ -205,7 +208,7 @@ def chatbot_view(request):
         else:
             message = request.POST.get("message", "").strip()
             if message:
-                reply = _chat_reply(message, lang, common["currency"], history)
+                reply = _chat_reply(message, lang, common["currency"], history, request.user)
                 history.append({"role": "user", "text": message})
                 history.append({"role": "assistant", "text": reply})
                 history = history[-20:]
@@ -283,7 +286,7 @@ def calendar_view(request):
     date_to = request.GET.get("date_to", "")
     query = request.GET.get("q", "").strip()
 
-    orders = Order.objects.all()
+    orders = Order.objects.filter(user=request.user)
 
     if status:
         orders = orders.filter(status=status)
@@ -356,9 +359,10 @@ def dashboard(request):
     lang = common["lang"]
     currency = common["currency"]
 
-    total_orders = Order.objects.count()
-    total_profit = Order.objects.aggregate(total=Sum("price"))["total"] or 0
-    orders = Order.objects.all().order_by("-date", "-id")[:10]
+    user_orders = Order.objects.filter(user=request.user)
+    total_orders = user_orders.count()
+    total_profit = user_orders.aggregate(total=Sum("price"))["total"] or 0
+    orders = user_orders.order_by("-date", "-id")[:10]
 
     context = {
         **common,
@@ -398,7 +402,9 @@ def order_create(request):
     if request.method == "POST":
         form = OrderForm(request.POST, language=lang)
         if form.is_valid():
-            form.save()
+            order = form.save(commit=False)
+            order.user = request.user
+            order.save()
             return redirect("calendar")
     else:
         form = OrderForm(language=lang)
@@ -429,7 +435,7 @@ def order_create(request):
 def order_edit(request, pk):
     common = _common_context(request)
     lang = common["lang"]
-    order = get_object_or_404(Order, pk=pk)
+    order = get_object_or_404(Order, pk=pk, user=request.user)
 
     if request.method == "POST":
         form = OrderForm(request.POST, instance=order, language=lang)

@@ -8,7 +8,6 @@ class OrderForm(forms.ModelForm):
     class Meta:
         model = Order
         fields = [
-            "user",
             "client_name",
             "phone",
             "date",
@@ -26,7 +25,6 @@ class OrderForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
 
         labels_ru = {
-            "user": "Пользователь",
             "client_name": "Клиент",
             "phone": "Телефон",
             "date": "Дата",
@@ -37,7 +35,6 @@ class OrderForm(forms.ModelForm):
             "status": "Статус",
         }
         labels_en = {
-            "user": "User",
             "client_name": "Client",
             "phone": "Phone",
             "date": "Date",
@@ -48,14 +45,13 @@ class OrderForm(forms.ModelForm):
             "status": "Status",
         }
         labels_pt = {
-            "user": "Usuário",
             "client_name": "Cliente",
             "phone": "Telefone",
             "date": "Data",
             "cake_type": "Bolo",
             "weight": "Peso (kg)",
-            "price": "Preço",
-            "prepayment": "Pré-pagamento",
+            "price": "Preco",
+            "prepayment": "Pre-pagamento",
             "status": "Estado",
         }
 

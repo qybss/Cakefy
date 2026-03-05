@@ -8,15 +8,24 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
+def _split_csv(raw_value: str) -> list[str]:
+    return [part.strip() for part in raw_value.split(",") if part.strip()]
+
+
+def _normalize_origin(value: str) -> str:
+    if value.startswith("http://") or value.startswith("https://"):
+        return value
+    return f"https://{value}"
+
+
 # Security / environment
 SECRET_KEY = os.getenv("SECRET_KEY", "dev-secret-key-change-me")
 DEBUG = os.getenv("DEBUG", "True").lower() in ("1", "true", "yes")
 
-allowed_hosts = os.getenv("ALLOWED_HOSTS", "127.0.0.1,localhost")
-ALLOWED_HOSTS = [h.strip() for h in allowed_hosts.split(",") if h.strip()]
+ALLOWED_HOSTS = _split_csv(os.getenv("ALLOWED_HOSTS", "127.0.0.1,localhost"))
 
 render_host = os.getenv("RENDER_EXTERNAL_HOSTNAME")
-if render_host:
+if render_host and render_host not in ALLOWED_HOSTS:
     ALLOWED_HOSTS.append(render_host)
 
 
@@ -114,8 +123,7 @@ LOGIN_URL = "/login/"
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/login/"
 
-csrf_hosts = os.getenv("CSRF_TRUSTED_ORIGINS", "")
-CSRF_TRUSTED_ORIGINS = [u.strip() for u in csrf_hosts.split(",") if u.strip()]
+CSRF_TRUSTED_ORIGINS = [_normalize_origin(origin) for origin in _split_csv(os.getenv("CSRF_TRUSTED_ORIGINS", ""))]
 
 if not DEBUG:
     SESSION_COOKIE_SECURE = True
